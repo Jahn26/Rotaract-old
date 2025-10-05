@@ -160,28 +160,18 @@ const EnhancedEventDetailModal = ({
 
       try {
         console.log('Starting registration process for event:', event.id);
-        console.log('Event data:', event);
-        
-        const newUser = { ...registrationData, registeredAt: new Date().toISOString() };
-        console.log('New user data:', newUser);
-        
-        // Get current registered users from the event
-        const currentRegisteredUsers = event.registeredUsers || [];
-        const updatedRegisteredUsers = [...currentRegisteredUsers, newUser];
-        console.log('Updated registered users:', updatedRegisteredUsers);
+        console.log('Registration data:', registrationData);
         
         // Validate event ID
         if (!event.id) {
           throw new Error('Event ID is missing');
         }
         
-        // Update the event in Firebase
-        console.log('Updating event in Firebase with ID:', event.id);
-        await eventService.updateEvent(event.id, {
-          registeredUsers: updatedRegisteredUsers
-        });
+        // Use atomic method to add user to event (fixes concurrent registration issue)
+        console.log('Adding user to event atomically with ID:', event.id);
+        await eventService.addUserToEvent(event.id, registrationData);
         
-        console.log('Firebase update successful');
+        console.log('Atomic registration successful');
         
         // Update local state
         setUserRegistrationStatus('registered');
@@ -195,7 +185,14 @@ const EnhancedEventDetailModal = ({
         console.error('Error registering for event:', error);
         console.error('Event object:', event);
         console.error('Registration data:', registrationData);
-        toast.error(`Failed to register for event: ${error.message || 'Unknown error'}`);
+        
+        // Handle specific error cases
+        if (error.message.includes('already registered')) {
+          toast.error('You have already registered for this event!');
+          setUserRegistrationStatus('registered');
+        } else {
+          toast.error(`Failed to register for event: ${error.message || 'Unknown error'}`);
+        }
       }
     }
   };

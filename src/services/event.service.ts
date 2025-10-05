@@ -10,7 +10,9 @@ import {
   where, 
   orderBy,
   onSnapshot,
-  Timestamp
+  Timestamp,
+  runTransaction,
+  arrayUnion
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -427,6 +429,74 @@ class EventService {
       
       callback(events);
     });
+  }
+
+  // Add user to event atomically (fixes concurrent registration issue)
+  async addUserToEvent(eventId: string, userData: any): Promise<void> {
+    try {
+      console.log('EventService: Adding user to event atomically:', eventId, userData);
+      
+      const eventRef = doc(this.eventsCollection, eventId);
+      
+      // Use arrayUnion for atomic array updates
+      await updateDoc(eventRef, {
+        registeredUsers: arrayUnion({
+          ...userData,
+          registeredAt: new Date().toISOString()
+        }),
+        updatedAt: new Date()
+      });
+      
+      console.log('EventService: User added to event successfully');
+    } catch (error) {
+      console.error('EventService: Error adding user to event:', error);
+      throw new Error(`Failed to register for event: ${error.message}`);
+    }
+  }
+
+  // Alternative method using transactions (more robust but slower)
+  async addUserToEventWithTransaction(eventId: string, userData: any): Promise<void> {
+    try {
+      console.log('EventService: Adding user to event with transaction:', eventId, userData);
+      
+      const eventRef = doc(this.eventsCollection, eventId);
+      
+      await runTransaction(db, async (transaction) => {
+        const eventDoc = await transaction.get(eventRef);
+        
+        if (!eventDoc.exists()) {
+          throw new Error('Event does not exist');
+        }
+        
+        const eventData = eventDoc.data();
+        const currentUsers = eventData.registeredUsers || [];
+        
+        // Check if user already exists
+        const userExists = currentUsers.some((user: any) => 
+          user.registrationNumber === userData.registrationNumber
+        );
+        
+        if (userExists) {
+          throw new Error('User already registered for this event');
+        }
+        
+        // Add user atomically
+        const updatedUsers = [...currentUsers, {
+          ...userData,
+          registeredAt: new Date().toISOString()
+        }];
+        
+        transaction.update(eventRef, {
+          registeredUsers: updatedUsers,
+          updatedAt: new Date()
+        });
+      });
+      
+      console.log('EventService: User added to event with transaction successfully');
+    } catch (error) {
+      console.error('EventService: Error adding user to event with transaction:', error);
+      throw new Error(`Failed to register for event: ${error.message}`);
+    }
   }
 }
 
