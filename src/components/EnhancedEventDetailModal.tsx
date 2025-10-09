@@ -408,7 +408,8 @@ const EnhancedEventDetailModal = ({
                             id="registrationNumber"
                             value={registrationData.registrationNumber}
                             onChange={(e) => setRegistrationData(prev => ({ ...prev, registrationNumber: e.target.value }))}
-                            placeholder="Enter registration number"
+                            placeholder="Enter Registration Number (E.g-23FE10CSE00795)"
+                            maxLength={20}
                             required
                           />
                           {userRegistrationStatus === 'checking' && registrationData.registrationNumber && (

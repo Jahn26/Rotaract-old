@@ -102,7 +102,8 @@ const EventRegistrationModal = ({ event, isOpen, onClose, onRegister }: EventReg
               id="registrationNumber"
               value={formData.registrationNumber}
               onChange={(e) => handleInputChange('registrationNumber', e.target.value)}
-              placeholder="Enter your registration number"
+              placeholder="Enter Registration Number (E.g-23FE10CSE00795)"
+              maxLength={20}
               className={errors.registrationNumber ? 'border-red-500' : ''}
             />
             {errors.registrationNumber && <p className="text-sm text-red-500">{errors.registrationNumber}</p>}
